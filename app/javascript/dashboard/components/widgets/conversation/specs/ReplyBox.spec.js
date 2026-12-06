@@ -136,6 +136,22 @@ const editor = wrapper =>
   wrapper.findComponent({ name: 'WootMessageEditor' }).props();
 
 describe('ReplyBox', () => {
+  describe('plain text format', () => {
+    it('marks a selected plain text canned response in the outgoing payload', () => {
+      const { wrapper } = mountWith({
+        inbox: { channel_type: 'Channel::Telegram' },
+        chat: REPLIABLE,
+      });
+
+      wrapper.vm.setNextMessageFormat({ format: 'plain_text' });
+      const payload = wrapper.vm.getMessagePayload('Hello\n\n- item');
+
+      expect(payload.message).toBe('Hello\n\n- item');
+      expect(payload.contentAttributes).toMatchObject({ format: 'plain_text' });
+      wrapper.unmount();
+    });
+  });
+
   describe('Instagram incident restriction', () => {
     it('opens in note mode and restores only the private-note draft', async () => {
       const { wrapper, store } = mountWith({

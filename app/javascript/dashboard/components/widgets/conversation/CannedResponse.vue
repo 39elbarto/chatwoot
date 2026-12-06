@@ -77,20 +77,23 @@ const resolveContent = message =>
 
 // Raw content, so the open conversation's contact never changes the results
 const records = computed(() =>
-  cannedResponses.value.map(({ id, short_code: shortCode, content }) => {
-    const plainText = getPlainText(content)
-      .normalize('NFC')
-      .replace(/\s+/g, ' ')
-      .trim();
-    return {
-      id,
-      content,
-      shortCode,
-      plainText,
-      searchShortCode: normalizeForSearch(shortCode),
-      searchText: normalizeForSearch(plainText),
-    };
-  })
+  cannedResponses.value.map(
+    ({ id, short_code: shortCode, content, content_format: contentFormat }) => {
+      const plainText = getPlainText(content)
+        .normalize('NFC')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return {
+        id,
+        content,
+        shortCode,
+        contentFormat,
+        plainText,
+        searchShortCode: normalizeForSearch(shortCode),
+        searchText: normalizeForSearch(plainText),
+      };
+    }
+  )
 );
 
 const filteredRecords = computed(() => {
@@ -106,13 +109,15 @@ const items = computed(() =>
   filteredRecords.value.map(record => ({
     id: record.id,
     content: record.content,
+    format: record.contentFormat === 'plain_text' ? 'plain_text' : null,
     label: `/${record.shortCode}`,
     title: highlightMatches(`/${record.shortCode}`),
     subtitle: highlightMatches(buildSnippet(record.plainText)),
   }))
 );
 
-const onSelect = item => emit('replace', item.content);
+const onSelect = item =>
+  emit('replace', { text: item.content, format: item.format });
 
 onMounted(() => store.dispatch('getCannedResponse'));
 </script>

@@ -3,10 +3,15 @@ import { createStore } from 'vuex';
 import VueDOMPurifyHTML from 'vue-dompurify-html';
 import { domPurifyConfig } from 'shared/helpers/HTMLSanitizer';
 import CannedResponse from '../CannedResponse.vue';
+import CaretAnchoredPicker from 'dashboard/components-next/preview-picker/CaretAnchoredPicker.vue';
 
 const markup = '<form><input name=field></form><img src=x>';
 
-const mountPicker = ({ searchKey = '', contactName = 'Jane Doe' } = {}) => {
+const mountPicker = ({
+  searchKey = '',
+  contactName = 'Jane Doe',
+  contentFormat = 'markdown',
+} = {}) => {
   const store = createStore({
     getters: {
       getCannedResponses: () => [
@@ -14,6 +19,7 @@ const mountPicker = ({ searchKey = '', contactName = 'Jane Doe' } = {}) => {
           id: 1,
           short_code: 'greet',
           content: 'Hello {{contact.name}}, thanks for writing in.',
+          content_format: contentFormat,
         },
       ],
       getUIFlags: () => ({ fetchingList: false }),
@@ -34,6 +40,16 @@ const mountPicker = ({ searchKey = '', contactName = 'Jane Doe' } = {}) => {
 const listItem = wrapper => wrapper.find('li');
 
 describe('CannedResponse', () => {
+  it('preserves plain text format when a canned response is selected', () => {
+    const wrapper = mountPicker({ contentFormat: 'plain_text' });
+    const picker = wrapper.findComponent(CaretAnchoredPicker);
+    picker.vm.$emit('select', picker.props('items')[0]);
+    expect(wrapper.emitted('replace')[0][0]).toEqual({
+      text: 'Hello {{contact.name}}, thanks for writing in.',
+      format: 'plain_text',
+    });
+  });
+
   it('does not match the contact name filled into a variable', () => {
     expect(listItem(mountPicker({ searchKey: 'jane' })).exists()).toBe(false);
   });

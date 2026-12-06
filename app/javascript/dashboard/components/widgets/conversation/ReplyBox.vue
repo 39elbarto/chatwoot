@@ -196,6 +196,8 @@ export default {
       hasRecordedAudio: false,
       copilotAcceptedMessages: {},
       isQuoteRemoved: false,
+      isPlainTextMode: false,
+      nextMessageFormat: null,
     };
   },
   computed: {
@@ -747,6 +749,8 @@ export default {
     setToDraft(conversationId, replyType) {
       this.saveDraft(conversationId, replyType);
       this.message = '';
+      this.isPlainTextMode = false;
+      this.nextMessageFormat = null;
     },
     switchDraftContext(conversationId, replyMode) {
       if (
@@ -765,6 +769,8 @@ export default {
       this.getFromDraft();
     },
     getFromDraft() {
+      this.isPlainTextMode = false;
+      this.nextMessageFormat = null;
       if (this.conversationIdByRoute) {
         const key = this.getDraftKey();
         const messageFromStore =
@@ -1038,6 +1044,9 @@ export default {
       });
       this.hideContentTemplatesModal();
     },
+    setNextMessageFormat(content) {
+      this.nextMessageFormat = content?.format || null;
+    },
     setReplyMode(mode = REPLY_EDITOR_MODES.REPLY) {
       // Clear attachments when switching between private note and reply modes
       // This is to prevent from breaking the upload rules
@@ -1059,8 +1068,13 @@ export default {
     executeCopilotAction(action, data) {
       this.copilot.execute(action, data);
     },
+    togglePlainTextMode() {
+      this.isPlainTextMode = !this.isPlainTextMode;
+    },
     clearMessage() {
       this.message = '';
+      this.isPlainTextMode = false;
+      this.nextMessageFormat = null;
       this.clearCopilotAcceptedMessage();
       if (this.sendWithSignature && !this.isPrivate) {
         // if signature is enabled, append it to the message
@@ -1184,12 +1198,43 @@ export default {
 
       return payload;
     },
+    setMessageFormatInPayload(payload) {
+      const format = this.getCurrentMessageFormat();
+      if (!format) {
+        return payload;
+      }
+
+      return {
+        ...payload,
+        contentAttributes: {
+          ...payload.contentAttributes,
+          format,
+        },
+      };
+    },
+    getCurrentMessageFormat() {
+      if (this.isPlainTextMode) {
+        return 'plain_text';
+      }
+
+      return this.nextMessageFormat;
+    },
+    getOutgoingMessageContent(message) {
+      if (this.getCurrentMessageFormat() !== 'plain_text') {
+        return message;
+      }
+
+      return this.$refs.messageEditor?.getPlainTextContent?.() || message;
+    },
     getMultipleMessagesPayload(message) {
       const multipleMessagePayload = [];
+      const outgoingMessage = this.getOutgoingMessageContent(message);
 
       if (this.attachedFiles && this.attachedFiles.length) {
         let caption =
-          this.isAnInstagramChannel || this.isATiktokChannel ? '' : message;
+          this.isAnInstagramChannel || this.isATiktokChannel
+            ? ''
+            : outgoingMessage;
         this.attachedFiles.forEach(attachment => {
           const attachedFile = this.globalConfig.directUploadsEnabled
             ? attachment.blobSignedId
@@ -1204,6 +1249,7 @@ export default {
           };
 
           attachmentPayload = this.setReplyToInPayload(attachmentPayload);
+          attachmentPayload = this.setMessageFormatInPayload(attachmentPayload);
           multipleMessagePayload.push(attachmentPayload);
           // For WhatsApp, only the first attachment gets a caption
           if (!this.isAnInstagramChannel) caption = '';
@@ -1216,18 +1262,19 @@ export default {
       // For WhatsApp, we only need a text message if there are no attachments.
       if (
         ((this.isAnInstagramChannel || this.isATiktokChannel) &&
-          this.message) ||
+          outgoingMessage) ||
         (!(this.isAnInstagramChannel || this.isATiktokChannel) &&
           hasNoAttachments)
       ) {
         let messagePayload = {
           conversationId: this.currentChat.id,
-          message,
+          message: outgoingMessage,
           private: false,
           sender: this.sender,
         };
 
         messagePayload = this.setReplyToInPayload(messagePayload);
+        messagePayload = this.setMessageFormatInPayload(messagePayload);
 
         multipleMessagePayload.push(messagePayload);
       }
@@ -1235,7 +1282,9 @@ export default {
       return multipleMessagePayload;
     },
     getMessagePayload(message) {
-      const messageWithQuote = this.getMessageWithQuotedEmailText(message);
+      const outgoingMessage = this.getOutgoingMessageContent(message);
+      const messageWithQuote =
+        this.getMessageWithQuotedEmailText(outgoingMessage);
 
       let messagePayload = {
         conversationId: this.currentChat.id,
@@ -1251,6 +1300,7 @@ export default {
         };
       }
       messagePayload = this.setReplyToInPayload(messagePayload);
+      messagePayload = this.setMessageFormatInPayload(messagePayload);
 
       if (this.attachedFiles && this.attachedFiles.length) {
         messagePayload.files = [];
@@ -1504,6 +1554,7 @@ export default {
           @toggle-variables-menu="toggleVariablesMenu"
           @toggle-macros-menu="toggleMacrosMenu"
           @execute-macro="onExecuteMacro"
+          @insert-canned-response="setNextMessageFormat"
           @clear-selection="clearEditorSelection"
           @execute-copilot-action="executeCopilotAction"
         >
@@ -1569,6 +1620,7 @@ export default {
         :is-send-disabled="isReplyButtonDisabled"
         :is-note="isPrivate"
         :is-editor-disabled="isEditorDisabled"
+        :is-plain-text-mode="isPlainTextMode"
         :on-file-upload="onFileUpload"
         :on-send="onSendReply"
         :conversation-type="conversationType"
@@ -1588,6 +1640,7 @@ export default {
         @select-content-template="openContentTemplateModal"
         @toggle-insert-article="toggleInsertArticle"
         @request-contact-info-template="openContactInfoTemplateModal"
+        @toggle-plain-text-mode="togglePlainTextMode"
       />
     </Transition>
 

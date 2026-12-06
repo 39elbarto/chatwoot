@@ -64,6 +64,7 @@ import {
   getEffectiveChannelType,
   stripUnsupportedFormatting,
   createVariableInputRule,
+  serializePlainTextMessage,
 } from 'dashboard/helper/editorHelper';
 import {
   hasPressedEnterAndNotCmdOrShift,
@@ -109,6 +110,7 @@ const emit = defineEmits([
   'typingOff',
   'toggleUserMention',
   'toggleCannedMenu',
+  'insertCannedResponse',
   'toggleVariablesMenu',
   'toggleToolsMenu',
   'toggleMacrosMenu',
@@ -254,6 +256,10 @@ const handleCopilotAction = actionKey => {
 
 const contentFromEditor = () => {
   return MessageMarkdownSerializer.serialize(editorView.state.doc);
+};
+
+const plainTextFromEditor = () => {
+  return serializePlainTextMessage(editorView.state.doc);
 };
 
 const shouldShowVariables = computed(() => {
@@ -798,6 +804,10 @@ function insertSpecialContent(type, content) {
     return;
   }
 
+  if (type === 'cannedResponse') {
+    emit('insertCannedResponse', content);
+  }
+
   let { node, from, to } = getContentNode(
     editorView,
     type,
@@ -972,7 +982,10 @@ onMounted(() => {
   }
 });
 
-defineExpose({ focusEditorInputField });
+defineExpose({
+  focusEditorInputField,
+  getPlainTextContent: plainTextFromEditor,
+});
 
 // BUS Event to insert text or markdown into the editor at the
 // current cursor position.

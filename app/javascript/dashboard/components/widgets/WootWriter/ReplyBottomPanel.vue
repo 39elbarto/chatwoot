@@ -123,12 +123,17 @@ export default {
       type: Boolean,
       default: false,
     },
+    isPlainTextMode: {
+      type: Boolean,
+      default: false,
+    },
   },
   emits: [
     'toggleInsertArticle',
     'selectWhatsappTemplate',
     'selectContentTemplate',
     'requestContactInfoTemplate',
+    'togglePlainTextMode',
   ],
   setup(props) {
     const { setSignatureFlagForInbox, fetchSignatureFlagFromUISettings } =
@@ -238,6 +243,10 @@ export default {
       if (this.isEditorDisabled) return false;
       return !this.isOnPrivateNote;
     },
+    showPlainTextToggle() {
+      if (this.isEditorDisabled) return false;
+      return !this.isOnPrivateNote;
+    },
     sendWithSignature() {
       // channelType is sourced from inboxMixin
       return this.fetchSignatureFlagFromUISettings(this.channelType);
@@ -252,6 +261,11 @@ export default {
     },
     isFetchingAppIntegrations() {
       return this.uiFlags.isFetching;
+    },
+    plainTextToggleTooltip() {
+      return this.isPlainTextMode
+        ? this.$t('CONVERSATION.FOOTER.DISABLE_PLAIN_TEXT_TOOLTIP')
+        : this.$t('CONVERSATION.FOOTER.ENABLE_PLAIN_TEXT_TOOLTIP');
     },
   },
   mounted() {
@@ -322,6 +336,16 @@ export default {
         sm
         :label="recordingAudioDurationText"
         @click="toggleAudioRecorderPlayPause"
+      />
+      <NextButton
+        v-if="showPlainTextToggle"
+        v-tooltip.top-end="plainTextToggleTooltip"
+        label="TXT"
+        :variant="isPlainTextMode ? 'solid' : 'faded'"
+        color="slate"
+        sm
+        :aria-pressed="isPlainTextMode"
+        @click="$emit('togglePlainTextMode')"
       />
       <NextButton
         v-if="showMessageSignatureButton"
