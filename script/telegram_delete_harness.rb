@@ -12,6 +12,7 @@ module Api
       module Conversations
         class BaseController
           def self.before_action(*); end
+          def self.prepend_mod_with(*); end
         end
       end
     end
