@@ -5,6 +5,9 @@ import DashboardAppFrame from '../DashboardApp/Frame.vue';
 import EmptyState from './EmptyState/EmptyState.vue';
 import MessagesView from './MessagesView.vue';
 
+const ALTEGIO_PANEL_URL = 'https://chat.levilaser.com/altegio-panel/';
+const ALTEGIO_CLIENT_ID = /^[1-9]\d{0,15}$/;
+
 export default {
   components: {
     ConversationHeader,
@@ -32,13 +35,35 @@ export default {
     },
   },
   data() {
-    return { activeIndex: 0 };
+    return { activeAppId: null };
   },
   computed: {
     ...mapGetters({
       currentChat: 'getSelectedChat',
-      dashboardApps: 'dashboardApps/getRecords',
+      configuredApps: 'dashboardApps/getRecords',
+      getContact: 'contacts/getContact',
     }),
+    dashboardApps() {
+      const sender = this.currentChat.meta?.sender;
+      const contact = this.getContact(sender?.id);
+      const attributes = contact.custom_attributes ?? sender?.custom_attributes;
+      const id = attributes?.altegio_client_id;
+      const linked =
+        (typeof id === 'string' || Number.isSafeInteger(id)) &&
+        ALTEGIO_CLIENT_ID.test(String(id).trim());
+      if (linked) return this.configuredApps;
+      return this.configuredApps.filter(
+        app =>
+          !app.content?.some(
+            item => item.type === 'frame' && item.url === ALTEGIO_PANEL_URL
+          )
+      );
+    },
+    activeIndex() {
+      return (
+        this.dashboardApps.findIndex(app => app.id === this.activeAppId) + 1
+      );
+    },
     dashboardAppTabs() {
       return [
         {
@@ -58,6 +83,11 @@ export default {
     },
   },
   watch: {
+    dashboardApps(apps) {
+      if (!apps.some(app => app.id === this.activeAppId)) {
+        this.activeAppId = null;
+      }
+    },
     'currentChat.inbox_id': {
       immediate: true,
       handler(inboxId) {
@@ -71,7 +101,7 @@ export default {
     },
     'currentChat.id'() {
       this.fetchLabels();
-      this.activeIndex = 0;
+      this.activeAppId = null;
     },
   },
   mounted() {
@@ -86,7 +116,7 @@ export default {
       this.$store.dispatch('conversationLabels/get', this.currentChat.id);
     },
     onDashboardAppTabChange(index) {
-      this.activeIndex = index;
+      this.activeAppId = this.dashboardApps[index - 1]?.id ?? null;
     },
   },
 };
@@ -139,7 +169,7 @@ export default {
       v-show="activeIndex - 1 === index"
       :key="currentChat.id + '-' + dashboardApp.id"
       :is-visible="activeIndex - 1 === index"
-      :config="dashboardApps[index].content"
+      :config="dashboardApp.content"
       :position="index"
       :current-chat="currentChat"
     />
